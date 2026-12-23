@@ -1,81 +1,42 @@
 # Cashflow XIRR Audit
 
-**One set of cashflows. Two equally valid IRRs. Which one did your spreadsheet return?**
+An XIRR calculation can return more than one valid answer. This tool searches for candidate rates and shows the numerical evidence instead of silently choosing one.
 
-Find and explain candidate date-aware internal rates of return without silently selecting a single root. Inspect the cashflow history, search bounds, numerical brackets and NPV curve. All calculations run locally using Python's standard library.
+All calculations are local. The report is a single HTML file with SVG charts and accessible tables, without scripts or remote resources.
 
-![Synthetic cashflow project NPV curve: orange root brackets at 10% and 20%, teal curve crosses zero twice](example-curve.svg)
+![NPV curve for the synthetic cashflow example; crossings at 10% and 20%](example-curve.svg)
 
-[Example report (offline HTML)](example-report.html) · [Extended JSON example](example-diagnostics.json) · [Original summary JSON](example-output.json)
+[Offline report](example-report.html) · [Diagnostic JSON](example-diagnostics.json) · [Original summary JSON](example-output.json)
 
-## Why build an ambiguity audit?
+## Try the two-root case
 
-Imagine a **synthetic** project with an upfront investment, a positive operating cashflow one year later and a mandatory closure cost after another year.
+A synthetic project incurs an opening cost, pays an operating inflow a year later, then incurs a mandatory closure cost.
 
-| Date | Cashflow | Explanation |
+| Date | Cashflow | Label |
 |---|---:|---|
-| 2021-01-01 | −100 | Initial project cost |
+| 2021-01-01 | -100 | Initial project cost |
 | 2022-01-01 | +230 | Operating inflow |
-| 2023-01-01 | −132 | Closure cost |
+| 2023-01-01 | -132 | Closure cost |
 
-For these 365-day-spaced dates, NPV(r) = −100 + 230/(1+r) − 132/(1+r)², whose zeros are **10% and 20%**. A single solver guess can obscure the ambiguity. This project surfaces both candidates, their original sign-change brackets, scaled numerical residuals, netted and original cashflows, and a local, shareable audit trail. Do not arbitrarily pick the larger candidate.
+The equation is NPV(r) = -100 + 230/(1+r) - 132/(1+r)². Both 10% and 20% solve it. A solver started at one estimate might return only one candidate; selecting the larger number would not resolve the ambiguity.
 
-## Quick start
-
-Python 3.10+; no pip dependencies.
+Python 3.10+, standard library only.
 
 ```sh
 git clone https://github.com/1samyak/cashflow-xirr-audit.git
 cd cashflow-xirr-audit
-
-# Original summary API, JSON on stdout
 python xirr_audit.py example.json
-
-# Extended JSON plus a visual audit, opening the report locally
 python xirr_audit.py example.csv --diagnostics --html report.html --title "Synthetic project: two IRRs"
-
-# Investigate a specific rate range
 python xirr_audit.py example.csv --min-rate 0 --max-rate 0.5
-
-# Test all numerical and CLI contracts
-python -m unittest -v
 ```
 
-The report is a single HTML document with SVG charts and numeric HTML tables, no scripts or remote resources. Open it in a modern browser.
+Open report.html in your browser. It includes the root neighborhood, the compressed full-range scan, original search brackets, residuals, a dated cashflow timeline and raw/netted input rows.
 
-## Input
+## Data and API
 
-### CSV
+The [CSV fixture](example.csv) has required date and amount headers, plus an optional label. Headers may be in any order; an optional UTF-8 BOM, blank rows and standard CSV quoting are supported. Dates are strict YYYY-MM-DD. Amounts must be finite decimals in the same currency, without symbols or thousands separators. Duplicate/unknown headers and wrong-width rows fail. Repeated dates net, and zero-net dates are dropped. File extension detects CSV; use --format csv for stdin.
 
-```csv
-date,amount,label
-2021-01-01,-100,Initial project cost
-2022-01-01,230,Operating inflow
-2023-01-01,-132,Closure cost
-```
-
-- UTF-8 comma-delimited, with required date and amount columns; optional label, useful for audit trails. Header columns may be in any order; UTF-8 BOM and blank rows are accepted. Standard CSV quoting works.
-- Dates must be ISO calendar dates (YYYY-MM-DD); amounts are finite decimal numbers with no currency symbols or thousands-separator formatting. All amounts must use a single currency.
-- Duplicate headers, unknown columns and wrong-width rows fail with diagnostics. Repeated dates are valid and netted; zero-net days are omitted from search.
-- A .csv path is automatically recognized; use --format csv for stdin.
-
-### JSON (unchanged)
-
-```json
-{
-  "cashflows": [
-    {"date": "2021-01-01", "amount": -100},
-    {"date": "2022-01-01", "amount": 230},
-    {"date": "2023-01-01", "amount": -132}
-  ],
-  "min_rate": "-0.999",
-  "max_rate": "10000"
-}
-```
-
-Optional bounds are fractional rates, not percentage points. Default range: **−99.9% to +1,000,000%**. The first nonzero netted date is the reference date; signs are from the investor perspective (negative outflow, positive inflow). JSON rows can also include a display-only label. Command-line bounds override JSON bounds.
-
-## Integrate with a data pipeline
+The original [JSON fixture](example.json) and summary keys still work. Bounds (optional min_rate and max_rate in JSON) are decimal rates; CLI overrides them. Defaults are -0.999 and 10000 (-99.9% to +1,000,000%). Negative amounts represent investor outflows; positive amounts represent inflows. JSON rows may have an optional display label.
 
 ```python
 from xirr_audit import load_csv, analyze, audit
@@ -84,11 +45,11 @@ from xirr_report import render_report
 with open("example.csv", encoding="utf-8-sig", newline="") as file:
     data = load_csv(file)
 
-summary = analyze(data)   # same API and keys as the original release
-detail = audit(data)      # extended report data, including root brackets
-print(summary["status"])  # ambiguous
-for root in detail["root_detections"]:
+summary = analyze(data)
+print(summary["status"])   # ambiguous
+for root in audit(data)["root_detections"]:
     print(root["rate"], root["initial_bracket_low"], root["initial_bracket_high"])
+
 with open("report.html", "w", encoding="utf-8") as file:
     file.write(render_report(data, "Synthetic XIRR audit"))
 ```
@@ -97,60 +58,41 @@ with open("report.html", "w", encoding="utf-8") as file:
 cat example.csv | python xirr_audit.py - --format csv --diagnostics > audit.json
 ```
 
-| Interface | Contract |
-|---|---|
-| analyze(data) | Original summary, candidates ordered by ascending rate |
-| audit(data) or --diagnostics | Summary, candidate methods/brackets, scaled residuals, decimal cashflow text and search metadata |
-| --html FILE | Offline HTML report in addition to JSON stdout; cannot target input path |
-| Exit code 0 | Input and computation succeeded (including ambiguous/no-root status) |
-| Exit code 2 | Invalid or unreadable input, invalid bounds, or output failure; diagnostic on stderr |
+Default output is JSON. Use --diagnostics for the summary, root methods/brackets, scaled residuals, decimal cashflow text and search parameters. --html FILE also writes an offline report and refuses to overwrite its input.
 
-**Do not interpret exit code 0 as a successful unique IRR.** Check status explicitly. The status values are ambiguous, one_root_found, and no_root_found. For example:
+Exit 0 means valid input and a completed computation, **not** necessarily a unique IRR. Read status: ambiguous, one_root_found or no_root_found. Exit 2 means invalid/unreadable input, range or output failure.
 
 ```python
-from xirr_audit import analyze
 if analyze(data)["status"] != "one_root_found":
     print("Needs manual numerical review")
 ```
 
-One candidate still does not establish uniqueness.
+Even one candidate does not establish uniqueness.
 
-## Numerical method and limits
+## Search details
 
-```text
-NPV(r) = sum(amount_i / (1 + r)^((date_i - date_0).days / 365))
-r > -1
-```
+The equation is the sum of amount_i / (1 + r)^((date_i - date_0).days / 365) = 0, r > -1. The reference date is the first nonzero net cashflow. At least two distinct dates and opposite net signs are required.
 
-1. Net by date, sort, and reject schedules lacking two distinct nonzero dates or opposite signs.
-2. Normalize by the largest absolute netted amount and scan **1,600 intervals** evenly spaced in t = log(1+r).
-3. Evaluate a sign-equivalent NPV function by removing the largest exponent. This improves stability without shifting exact roots.
-4. Bisect each observed sign-change bracket, up to 80 iterations. Retain the original bracket; near-zero grid samples are labeled separately and do **not** imply sign changes.
-5. Report candidate rates and scaled residuals. The near-zero threshold is 1e−13 and candidate merge tolerance is 1e−8.
+The solver normalizes by the largest absolute net amount and scans 1,600 intervals in t = log(1+r). Each evaluation removes the largest exponent to improve stability while preserving the sign. Sign-change intervals are bisected up to 80 iterations. Near-zero grid samples (tolerance 1e-13) are separately labeled, not treated as sign-change brackets. Root merge tolerance is 1e-8 relative to max(1, |r|).
 
-For readability, the root neighborhood plots NPV divided by the largest absolute net flow where finite. The full search uses sign(NPV) × ln(1+|NPV/scale|) on the vertical axis, explicitly labeled, to visualize large magnitudes. Both horizontally use log-rate spacing; root table rates remain percentages. Display plots sample 400 intervals, rather than the solver's full 1,600.
+The focused chart shows NPV divided by the largest absolute net flow when finite. The full chart uses sign(NPV) × ln(1+|NPV/scale|). Both horizontal axes use log-rate spacing and plot 400 intervals rather than the solver's 1,600. The scaled residual divides NPV by the input normalization scale and an additional positive exponent factor; it is not cash NPV.
 
-This is bounded **candidate search**, not globally certified root isolation. Roots outside the interval, tangent roots without sign changes, very close roots, ill-conditioned cashflows or numerical underflow/rounding can be missed. Amounts are parsed using Decimal and netted under the active context (default 28 significant digits); the root search is floating point. The scaled residual is not cash NPV; it is divided by the normalization scale and an additional positive exponent factor. Inputs with several orders of magnitude in amounts or more than 28 significant digits warrant extra review.
+This is a bounded candidate search rather than certified root isolation. Tangent, tightly spaced, out-of-range and ill-conditioned roots can be missed. Amounts are parsed with Decimal and netted under the active context (normally 28 significant digits); search is floating point. Very large amount ratios or precision beyond that context deserve extra review.
 
-The tool does not forecast returns, choose investments, handle currency conversion, prepare tax filings or make trades. No network, brokerage, market data, or proprietary inputs.
+No forecasts, investment selection, tax filings, FX conversion or trade placement. All fixtures are synthetic.
 
-## Example files
-
-All example inputs are synthetic and not investment performance. Regenerate the exact example HTML, JSON and SVG:
+## Tests and sample regeneration
 
 ```sh
+python -m unittest -v
 python xirr_audit.py example.csv --diagnostics --html example-report.html --title 'Synthetic project: two IRRs' > example-diagnostics.json
-python - <<'PY'
+python - <<'PYTHON'
 from pathlib import Path
 from xirr_audit import load_csv
 from xirr_report import render_curve
 with open("example.csv", encoding="utf-8") as f:
     Path("example-curve.svg").write_text(render_curve(load_csv(f)) + "\n")
-PY
+PYTHON
 ```
 
-## Reference and license
-
-The [Microsoft XIRR documentation](https://support.microsoft.com/en-us/excel/functions/xirr-function) describes the 365-day convention. The audit, synthetic dataset and visualization are original source.
-
-MIT. See [LICENSE](LICENSE).
+The [Microsoft XIRR documentation](https://support.microsoft.com/en-us/excel/functions/xirr-function) describes the 365-day convention. The audit, fixture and visualization are original. [MIT License](LICENSE).
