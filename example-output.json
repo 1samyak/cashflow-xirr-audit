@@ -1,0 +1,14 @@
+{
+  "basis_days": 365,
+  "cashflow_sign_changes": 2,
+  "grid_intervals": 1600,
+  "max_rate": 10000.0,
+  "min_rate": -0.999,
+  "netted_date_count": 3,
+  "roots": [
+    0.09999999999997058,
+    0.19999999999996276
+  ],
+  "status": "ambiguous",
+  "warning": "Grid search detects sign changes; tangent or extremely close roots may be missed. One root found is not proof of uniqueness."
+}
