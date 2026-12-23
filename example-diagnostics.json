@@ -1,0 +1,72 @@
+{
+  "netted_cashflows": [
+    {
+      "amount": "-100",
+      "date": "2021-01-01"
+    },
+    {
+      "amount": "230",
+      "date": "2022-01-01"
+    },
+    {
+      "amount": "-132",
+      "date": "2023-01-01"
+    }
+  ],
+  "normalization_scale": "230",
+  "root_detections": [
+    {
+      "initial_bracket_high": 0.10922306300389978,
+      "initial_bracket_low": 0.09810498660379958,
+      "method": "sign_change_bisection",
+      "rate": 0.09999999999997058,
+      "scaled_residual": -1.1102230246251565e-15
+    },
+    {
+      "initial_bracket_high": 0.2023173327714241,
+      "initial_bracket_low": 0.19026614450392015,
+      "method": "sign_change_bisection",
+      "rate": 0.19999999999996276,
+      "scaled_residual": 1.2212453270876722e-15
+    }
+  ],
+  "search": {
+    "bisection_max_iterations": 80,
+    "coordinate": "log1p(rate)",
+    "grid_intervals": 1600,
+    "near_zero_scaled_tolerance": 1e-13,
+    "root_merge_relative_tolerance": 1e-08,
+    "scaled_residual": "NPV / max(abs(netted cashflows)) / exp(max(-years*log1p(rate)))"
+  },
+  "source_cashflows": [
+    {
+      "amount": "-100",
+      "date": "2021-01-01",
+      "label": "Initial project cost"
+    },
+    {
+      "amount": "230",
+      "date": "2022-01-01",
+      "label": "Operating inflow"
+    },
+    {
+      "amount": "-132",
+      "date": "2023-01-01",
+      "label": "Closure cost"
+    }
+  ],
+  "summary": {
+    "basis_days": 365,
+    "cashflow_sign_changes": 2,
+    "grid_intervals": 1600,
+    "max_rate": 10000.0,
+    "min_rate": -0.999,
+    "netted_date_count": 3,
+    "roots": [
+      0.09999999999997058,
+      0.19999999999996276
+    ],
+    "status": "ambiguous",
+    "warning": "Grid search detects sign changes; tangent or extremely close roots may be missed. One root found is not proof of uniqueness."
+  }
+}
