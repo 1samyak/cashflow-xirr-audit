@@ -6,7 +6,7 @@ All calculations are local. The report is a single HTML file with SVG charts and
 
 ![NPV curve for the synthetic cashflow example; crossings at 10% and 20%](example-curve.svg)
 
-[Offline report](example-report.html) · [Diagnostic JSON](example-diagnostics.json) · [Original summary JSON](example-output.json)
+[Offline report (download and open locally)](example-report.html) · [Diagnostic JSON](example-diagnostics.json) · [Original summary JSON](example-output.json)
 
 ## Try the two-root case
 
